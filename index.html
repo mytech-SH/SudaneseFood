@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة المأكولات السودانية - الإصدار السحابي</title>
+    <!-- استيراد خط تجوال -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- استيراد مكتبات Firebase SDK المطلوبة للعمل السحابي بالملف الواحد -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        /* تعريف متغيرات الألوان والتصميم للوضعين الفاتح والمظلم */
+        :root {
+            --primary-maroon: #7A1C1C; /* الأحمر الداكن التراثي */
+            --accent-gold: #D4AF37;    /* الذهبي الملكي */
+            --success-green: #1E5631;  /* الأخضر النضِر */
+            --whatsapp-green: #25D366; /* لون الواتساب الرسمي */
+            --bg-body: #FDFBF7;        /* خلفية كريمية خفيفة */
+            --bg-card: #FFFFFF;
+            --text-main: #2B1B17;
+            --text-muted: #6B5E59;
+            --border-color: #E6DFD5;
+            --shadow-sm: 0 2px 8px rgba(122, 28, 28, 0.08);
+            --shadow-md: 0 8px 24px rgba(122, 28, 28, 0.12);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            --border-radius: 12px;
+        }
+
+        [data-theme="dark"] {
+            --primary-maroon: #9E2A2B;
+            --accent-gold: #F2C94C;
+            --success-green: #27AE60;
+            --bg-body: #170E0E;        
+            --bg-card: #251818;
+            --text-main: #F4EBE8;
+            --text-muted: #B39E99;
+            --border-color: #3D2626;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.5);
+            --shadow-md: 0 8px 24px rgba(0,0,0,0.7);
+        }
+
+        /* التصميم العام وإعادة تعيين الهوامش */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Cairo', sans-serif;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            transition: var(--transition);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* شريط التمرير المخصص */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-body);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary-maroon);
+            border-radius: 4px;
+        }
+
+        /* الهيكل الأساسي للتطبيق */
+        .app-container {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            min-height: 100vh;
+        }
+
+        /* شريط التنقل الجانبي */
+        aside {
+            background: var(--primary-maroon);
+            background: linear-gradient(135deg, var(--primary-maroon) 0%, #4D0E0E 100%);
+            color: #FFFFFF;
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.15);
+            position: relative;
+            z-index: 10;
+        }
+
+        .aside-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 2px solid rgba(212, 175, 55, 0.2);
+            padding-bottom: 1.5rem;
+        }
+
+        .aside-header svg {
+            fill: var(--accent-gold);
+            width: 45px;
+            height: 45px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+        }
+
+        .aside-header h1 {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--accent-gold);
+            line-height: 1.3;
+        }
+
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            list-style: none;
+        }
+
+        .nav-item button {
+            width: 100%;
+            background: none;
+            border: none;
+            padding: 12px 16px;
+            color: #FDFBF7;
+            font-size: 1rem;
+            font-weight: 600;
+            text-align: right;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-item button:hover,
+        .nav-item.active button {
+            background: var(--accent-gold);
+            color: #2B1B17;
+            transform: translateX(-5px);
+        }
+
+        .nav-item svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        /* شريط التزيين التراثي */
+        .heritage-pattern {
+            height: 6px;
+            background: repeating-linear-gradient(45deg, 
+                var(--accent-gold), var(--accent-gold) 10px, 
+                var(--primary-maroon) 10px, var(--primary-maroon) 20px,
+                var(--success-green) 20px, var(--success-green) 30px
+            );
+            width: 100%;
+        }
+
+        /* المحتوى الرئيسي */
+        main {
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* شريط علوي */
+        header {
+            background-color: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            transition: var(--transition);
+        }
+
+        .search-bar {
+            position: relative;
+            flex: 1;
+            max-width: 450px;
+        }
+
+        .search-bar input {
+            width: 100%;
+            padding: 10px 40px 10px 16px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 50px;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            outline: none;
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+
+        .search-bar input:focus {
+            border-color: var(--primary-maroon);
+            box-shadow: 0 0 0 3px rgba(122, 28, 28, 0.15);
+        }
+
+        .search-bar svg {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            fill: var(--text-muted);
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        /* مؤشر حالة اتصال فايربيز */
+        .db-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 20px;
+            background-color: rgba(30, 86, 49, 0.1);
+            color: var(--success-green);
+        }
+
+        .db-status.disconnected {
+            background-color: rgba(122, 28, 28, 0.1);
+            color: var(--primary-maroon);
+        }
+
+        .db-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        /* أزرار التشغيل والتحويل */
+        .btn-theme-toggle {
+            background: var(--bg-body);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .btn-theme-toggle:hover {
+            background-color: var(--border-color);
+            transform: scale(1.05);
+        }
+
+        .btn-theme-toggle svg {
+            width: 22px;
+            height: 22px;
+            fill: currentColor;
+        }
+
+        /* مساحة الصفحات النشطة */
+        .page {
+            display: none;
+            padding: 2rem;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* لوحة التحكم الرئيسية - بطاقات إحصائية */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .kpi-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 5px;
+            height: 100%;
+            background-color: var(--accent-gold);
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .kpi-icon {
+            width: 55px;
+            height: 55px;
+            background-color: rgba(212, 175, 55, 0.15);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-maroon);
+        }
+
+        .kpi-icon svg {
+            width: 28px;
+            height: 28px;
+            fill: currentColor;
+        }
+
+        .kpi-info h3 {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        .kpi-info p {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        /* التقسيم والواجهات */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary-maroon);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title::after {
+            content: '';
+            display: block;
+            width: 50px;
+            height: 4px;
+            background-color: var(--accent-gold);
+            border-radius: 2px;
+        }
+
+        /* الأزرار المشتركة */
+        .btn {
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: none;
+            outline: none;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-maroon);
+            color: #FFFFFF;
+        }
+
+        .btn-primary:hover {
+            background-color: #5d1414;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(122, 28, 28, 0.25);
+        }
+
+        .btn-outline {
+            background-color: transparent;
+            border: 2px solid var(--primary-maroon);
+            color: var(--primary-maroon);
+        }
+
+        .btn-outline:hover {
+            background-color: var(--primary-maroon);
+            color: #FFFFFF;
+        }
+
+        .btn-whatsapp {
+            background-color: var(--whatsapp-green);
+            color: #FFFFFF;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+        }
+
+        .btn-whatsapp:hover {
+            background-color: #1ebe57;
+            box-shadow: 0 4px 10px rgba(37, 211, 102, 0.25);
+        }
+
+        .btn-print {
+            background-color: #5865F2;
+            color: #FFFFFF;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+        }
+
+        .btn-print:hover {
+            background-color: #404eed;
+        }
+
+        /* تصنيفات الأطعمة */
+        .category-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 2rem;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .tab-btn {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: var(--transition);
+        }
+
+        .tab-btn.active, .tab-btn:hover {
+            background-color: var(--accent-gold);
+            border-color: var(--accent-gold);
+            color: #2B1B17;
+        }
+
+        /* شبكة الأطباق */
+        .dishes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 2rem;
+        }
+
+        .dish-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .dish-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .dish-img-container {
+            height: 200px;
+            width: 100%;
+            background-color: #eae1d4;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dish-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: var(--transition);
+        }
+
+        .dish-card:hover .dish-img {
+            transform: scale(1.08);
+        }
+
+        .dish-badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background-color: var(--primary-maroon);
+            color: #FFFFFF;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .dish-body {
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+        }
+
+        .dish-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .dish-desc {
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            flex-grow: 1;
+        }
+
+        .dish-price {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--success-green);
+            margin-top: 5px;
+        }
+
+        .dish-actions {
+            display: flex;
+            gap: 10px;
+            border-top: 1px solid var(--border-color);
+            padding: 1rem 1.25rem;
+            background-color: rgba(122, 28, 28, 0.02);
+        }
+
+        .dish-actions .btn {
+            flex: 1;
+            justify-content: center;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+        }
+
+        .btn-edit {
+            background-color: #E2B13C;
+            color: #2B1B17;
+        }
+        .btn-edit:hover { background-color: #c99827; }
+
+        .btn-delete {
+            background-color: #D9534F;
+            color: white;
+        }
+        .btn-delete:hover { background-color: #b53b37; }
+
+        /* إدارة الطلبات */
+        .orders-table-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .orders-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+        }
+
+        .orders-table th, .orders-table td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .orders-table th {
+            background-color: rgba(122, 28, 28, 0.05);
+            color: var(--primary-maroon);
+            font-weight: 700;
+        }
+
+        .orders-table tr:hover {
+            background-color: rgba(122, 28, 28, 0.01);
+        }
+
+        .status-badge {
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-block;
+        }
+
+        .status-new { background-color: #E8F4FD; color: #1D8CF8; }
+        .status-preparing { background-color: #FFF9E6; color: #FFB300; }
+        .status-ready { background-color: #E6F4EA; color: #1E5631; }
+        .status-delivered { background-color: #F3EAF4; color: #9C27B0; }
+
+        .status-select {
+            padding: 6px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* نافذة الإضافة والتعديل المنبثقة (Modal) */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition);
+            backdrop-filter: blur(4px);
+        }
+
+        .modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background-color: var(--bg-card);
+            border-radius: var(--border-radius);
+            width: 90%;
+            max-width: 550px;
+            box-shadow: var(--shadow-md);
+            border: 2px solid var(--accent-gold);
+            transform: scale(0.9);
+            transition: var(--transition);
+            overflow: hidden;
+        }
+
+        .modal.active .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, var(--primary-maroon) 0%, #4D0E0E 100%);
+            color: #FFFFFF;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent-gold);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #FFFFFF;
+            font-size: 1.8rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            max-height: 75vh;
+            overflow-y: auto;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--text-main);
+        }
+
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            outline: none;
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+            border-color: var(--primary-maroon);
+        }
+
+        .image-preview {
+            width: 100%;
+            height: 150px;
+            border: 2px dashed var(--border-color);
+            border-radius: var(--border-radius);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--bg-body);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            background-color: rgba(122, 28, 28, 0.02);
+        }
+
+        /* نافذة إنشاء الطلب الخاصة بمختلف الأطباق */
+        .order-items-builder {
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .builder-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr auto;
+            gap: 10px;
+            align-items: flex-end;
+            margin-bottom: 10px;
+        }
+
+        .added-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1.5px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+
+        /* قسم الإحصائيات الفخم */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        .chart-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .canvas-container {
+            width: 100%;
+            margin-top: 1rem;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            background-color: var(--bg-body);
+            border-radius: 8px;
+        }
+
+        .ranking-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .ranking-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 1.25rem;
+        }
+
+        .ranking-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .ranking-item-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .ranking-badge {
+            background-color: var(--accent-gold);
+            color: #2B1B17;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        /* نظام توست الإشعارات */
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .toast {
+            background-color: var(--primary-maroon);
+            color: #FFFFFF;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: var(--shadow-md);
+            border-left: 5px solid var(--accent-gold);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateY(100px);
+            opacity: 0;
+            animation: toastSlideIn 0.3s forwards, toastFadeOut 0.3s 2.7s forwards;
+        }
+
+        @keyframes toastSlideIn {
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes toastFadeOut {
+            to { transform: translateY(-20px); opacity: 0; }
+        }
+
+        /* تنسيقات الطباعة الصديقة للفواتير */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background-color: white;
+                color: black;
+            }
+        }
+
+        #print-area {
+            display: none;
+            background-color: white;
+            color: #2b1b17;
+            padding: 24px;
+            border-radius: var(--border-radius);
+            border: 2px solid #E6DFD5;
+        }
+
+        /* تخطيط مستجيب لشاشات الهواتف والأجهزة اللوحية */
+        @media (max-width: 900px) {
+            .app-container {
+                grid-template-columns: 1fr;
+            }
+
+            aside {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                padding: 1rem;
+                gap: 1rem;
+            }
+
+            .aside-header {
+                border-bottom: none;
+                padding-bottom: 0;
+            }
+
+            .aside-header h1 {
+                display: none;
+            }
+
+            .nav-menu {
+                flex-direction: row;
+                gap: 5px;
+                overflow-x: auto;
+                flex: 1;
+                justify-content: flex-end;
+            }
+
+            .nav-item button {
+                padding: 8px 12px;
+                font-size: 0.85rem;
+                gap: 6px;
+            }
+
+            .nav-item button span {
+                display: none;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                align-items: stretch;
+                padding: 1rem;
+                gap: 10px;
+            }
+
+            .search-bar {
+                max-width: 100%;
+            }
+
+            .page {
+                padding: 1rem;
+            }
+
+            .orders-table-container {
+                overflow-x: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- شريط التزيين التراثي في الأعلى -->
+    <div class="heritage-pattern"></div>
+
+    <div class="app-container">
+        
+        <!-- الشريط الجانبي للتنقل -->
+        <aside>
+            <div class="aside-header">
+                <svg viewBox="0 0 100 100">
+                    <path d="M50 15 C30 15, 20 35, 20 55 C20 75, 33 85, 50 85 C67 85, 80 75, 80 55 C80 35, 70 15, 50 15 Z" fill="#7A1C1C"/>
+                    <path d="M50 22 C35 22, 28 38, 28 54 C28 70, 38 78, 50 78 C62 78, 72 70, 72 54 C72 38, 65 22, 50 22 Z" fill="#D4AF37"/>
+                    <circle cx="50" cy="50" r="10" fill="#1E5631"/>
+                    <path d="M45 5 L55 5 L55 15 L45 15 Z" fill="#D4AF37"/>
+                </svg>
+                <h1>مأكولاتنا<br><span style="color:#FFF; font-size: 0.9rem;">بلمسة إماراتية</span></h1>
+            </div>
+
+            <ul class="nav-menu">
+                <li class="nav-item active" data-target="dashboard-page">
+                    <button>
+                        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                        <span>الرئيسية</span>
+                    </button>
+                </li>
+                <li class="nav-item" data-target="dishes-page">
+                    <button>
+                        <svg viewBox="0 0 24 24"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>
+                        <span>الأطباق</span>
+                    </button>
+                </li>
+                <li class="nav-item" data-target="orders-page">
+                    <button>
+                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                        <span>الطلبات والعملاء</span>
+                    </button>
+                </li>
+                <li class="nav-item" data-target="stats-page">
+                    <button>
+                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+                        <span>الإحصائيات</span>
+                    </button>
+                </li>
+            </ul>
+        </aside>
+
+        <!-- مساحة المحتوى الرئيسية -->
+        <main>
+            <!-- الشريط العلوي للمتصفح والبحث -->
+            <header>
+                <div class="search-bar">
+                    <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                    <input type="text" id="global-search" placeholder="ابحث عن طبقك السوداني المفضل...">
+                </div>
+
+                <div class="header-controls">
+                    <!-- مؤشر حالة اتصال السحابة بـ Firebase -->
+                    <div class="db-status disconnected" id="db-status-badge">
+                        <span class="db-status-dot"></span>
+                        <span id="db-status-text">جاري الاتصال بـ Firebase...</span>
+                    </div>
+
+                    <button class="btn-theme-toggle" id="theme-toggle-btn" title="تبديل المظهر">
+                        <svg viewBox="0 0 24 24" id="theme-icon"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-12.37c-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41zm-12.37 12.37c-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41z"/></svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 1. صفحة لوحة التحكم -->
+            <div id="dashboard-page" class="page active">
+                <div class="section-header">
+                    <h2 class="section-title">نظرة عامة على المطبخ</h2>
+                </div>
+                
+                <div class="dashboard-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon">
+                            <svg viewBox="0 0 24 24"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7z"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>عدد الأطباق</h3>
+                            <p id="kpi-dishes-count">0</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon">
+                            <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>عدد الفئات</h3>
+                            <p id="kpi-categories-count">7</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon">
+                            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2z"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>إجمالي الطلبات</h3>
+                            <p id="kpi-orders-count">0</p>
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon" style="color: var(--success-green); background-color: rgba(30, 86, 49, 0.15)">
+                            <svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+                        </div>
+                        <div class="kpi-info">
+                            <h3>المبيعات المستلمة</h3>
+                            <p id="kpi-sales-sum">0 د.إ</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-header">
+                    <h2 class="section-title">آخر الطلبات المضافة</h2>
+                    <button class="btn btn-primary" onclick="switchTab('orders-page')">عرض كل الطلبات</button>
+                </div>
+                
+                <div class="orders-table-container">
+                    <table class="orders-table">
+                        <thead>
+                            <tr>
+                                <th>رقم الطلب</th>
+                                <th>العميل</th>
+                                <th>الأطباق والكميات</th>
+                                <th>التاريخ</th>
+                                <th>الإجمالي</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-orders-list">
+                            <!-- تعبأ ديناميكياً -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. صفحة إدارة الأطباق -->
+            <div id="dishes-page" class="page">
+                <div class="section-header">
+                    <h2 class="section-title">قائمة المأكولات السودانية</h2>
+                    <button class="btn btn-primary" onclick="openDishModal()">
+                        <svg style="width:18px; height:18px; fill:#fff;" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        إضافة طبق جديد
+                    </button>
+                </div>
+
+                <!-- تصفية حسب الفئة -->
+                <div class="category-tabs" id="category-filter-container">
+                    <button class="tab-btn active" data-category="all">الكل</button>
+                    <button class="tab-btn" data-category="العصيدة">العصيدة</button>
+                    <button class="tab-btn" data-category="الكسرة">الكسرة</button>
+                    <button class="tab-btn" data-category="القراصة">القراصة</button>
+                    <button class="tab-btn" data-category="الملاح">الملاح</button>
+                    <button class="tab-btn" data-category="الفول السوداني">الفول السوداني</button>
+                    <button class="tab-btn" data-category="الحلويات">الحلويات</button>
+                    <button class="tab-btn" data-category="المشروبات">المشروبات</button>
+                </div>
+
+                <!-- شبكة الأطباق -->
+                <div class="dishes-grid" id="dishes-container">
+                    <!-- تعبأ ديناميكياً -->
+                </div>
+            </div>
+
+            <!-- 3. صفحة الطلبات -->
+            <div id="orders-page" class="page">
+                <div class="section-header">
+                    <h2 class="section-title">إدارة الطلبات والعملاء</h2>
+                    <button class="btn btn-primary" onclick="openOrderModal()">
+                        <svg style="width:18px; height:18px; fill:#fff;" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        إنشاء طلب جديد
+                    </button>
+                </div>
+
+                <!-- تصفية حالة الطلب لسرعة البحث -->
+                <div style="display: flex; gap: 10px; margin-bottom: 1.5rem; align-items: center; flex-wrap: wrap;">
+                    <span style="font-weight: 700; font-size: 0.9rem;">تصفية الطلبات حسب الحالة:</span>
+                    <div class="category-tabs" id="order-status-filter-container" style="margin-bottom:0; padding-bottom:0;">
+                        <button class="tab-btn active" data-status="all">الكل</button>
+                        <button class="tab-btn" data-status="جديد">جديد</button>
+                        <button class="tab-btn" data-status="قيد التحضير">قيد التحضير</button>
+                        <button class="tab-btn" data-status="جاهز">جاهز</button>
+                        <button class="tab-btn" data-status="تم التسليم">تم التسليم</button>
+                    </div>
+                </div>
+
+                <div class="orders-table-container">
+                    <table class="orders-table">
+                        <thead>
+                            <tr>
+                                <th>رقم الطلب</th>
+                                <th>العميل والاتصال</th>
+                                <th>التاريخ</th>
+                                <th>الأطباق المطلوبة</th>
+                                <th>الإجمالي</th>
+                                <th>تحديث الحالة</th>
+                                <th>الحالة</th>
+                                <th style="text-align: center;">إجراءات وقنوات تواصل</th>
+                            </tr>
+                        </thead>
+                        <tbody id="full-orders-list">
+                            <!-- تعبأ ديناميكياً -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4. صفحة الإحصائيات -->
+            <div id="stats-page" class="page">
+                <div class="section-header">
+                    <h2 class="section-title">إحصائيات وتقارير المبيعات</h2>
+                </div>
+
+                <div class="stats-grid">
+                    <!-- رسم بياني مخصص عبر Canvas -->
+                    <div class="chart-card">
+                        <h3 style="font-size: 1.1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">حجم الإيرادات حسب فئة الأكل (د.إ)</h3>
+                        <div class="canvas-container">
+                            <canvas id="salesChart" width="600" height="320"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- الأطباق الأكثر طلباً -->
+                    <div class="ranking-card">
+                        <h3 style="font-size: 1.1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">الأطباق الأكثر طلباً</h3>
+                        <div class="ranking-list" id="popular-dishes-list">
+                            <!-- تعبأ ديناميكياً -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- نافذة الفاتورة القابلة للطباعة -->
+    <div id="print-area">
+        <div style="text-align: center; border-bottom: 2px dashed #000; padding-bottom: 15px; margin-bottom: 15px;">
+            <h2 style="margin-bottom: 5px;">فاتورة مأكولات سودانية</h2>
+            <p style="font-size: 0.9rem;">تواصل أصيل ونكهة لا تُنسى</p>
+            <p id="print-date" style="font-size: 0.85rem; margin-top: 5px;"></p>
+        </div>
+        <div style="margin-bottom: 15px;">
+            <p><strong>رقم الفاتورة:</strong> <span id="print-order-no"></span></p>
+            <p><strong>العميل:</strong> <span id="print-customer-name"></span></p>
+            <p><strong>الهاتف:</strong> <span id="print-customer-phone"></span></p>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <thead>
+                <tr style="border-bottom: 1px solid #000; text-align: right;">
+                    <th>الطبق</th>
+                    <th>الكمية</th>
+                    <th>السعر</th>
+                    <th>الإجمالي</th>
+                </tr>
+            </thead>
+            <tbody id="print-items-tbody">
+                <!-- تعبأ ديناميكياً -->
+            </tbody>
+        </table>
+        <div style="text-align: left; border-top: 1px solid #000; padding-top: 10px; font-size: 1.2rem; font-weight: bold;">
+            <span>الإجمالي الكلي: </span><span id="print-total-amount"></span>
+        </div>
+        <div style="text-align: center; margin-top: 30px; font-size: 0.85rem; border-top: 1px dashed #000; padding-top: 10px;">
+            <p>شكراً لزيارتكم واختياركم لنا! بالصحة والعافية.</p>
+        </div>
+    </div>
+
+    <!-- النافذة المنبثقة: إضافة وتعديل الأطباق -->
+    <div class="modal" id="dish-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="dish-modal-title">إضافة طبق جديد للتراث</h2>
+                <button class="close-btn" onclick="closeDishModal()">&times;</button>
+            </div>
+            <form id="dish-form">
+                <div class="modal-body">
+                    <input type="hidden" id="dish-id">
+                    <div class="form-group">
+                        <label for="dish-name">اسم الطبق</label>
+                        <input type="text" id="dish-name" required placeholder="مثال: عصيدة بملاح تقلية">
+                    </div>
+                    <div class="form-group">
+                        <label for="dish-category">الفئة السودانية</label>
+                        <select id="dish-category" required>
+                            <option value="العصيدة">العصيدة</option>
+                            <option value="الكسرة">الكسرة</option>
+                            <option value="القراصة">القراصة</option>
+                            <option value="الملاح">الملاح</option>
+                            <option value="الفول السوداني">الفول السوداني</option>
+                            <option value="الحلويات">الحلويات</option>
+                            <option value="المشروبات">المشروبات</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dish-price">السعر (بالدرهم الإماراتي)</label>
+                        <input type="number" id="dish-price" min="1" step="0.5" required placeholder="مثال: 35">
+                    </div>
+                    <div class="form-group">
+                        <label for="dish-desc">وصف الطبق ومكوناته الأصيلة</label>
+                        <textarea id="dish-desc" rows="3" required placeholder="وصف يعبر عن المكونات والتتبيلة الفريدة..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>صورة الطبق (يفضل حجم صغير أقل من 500KB لسرعة الرفع والتحميل السحابي)</label>
+                        <input type="file" id="dish-image-input" accept="image/*" style="padding: 5px;">
+                        <div class="image-preview" id="image-preview-container">
+                            <span style="color: var(--text-muted); font-size: 0.85rem;">معاينة الصورة هنا</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeDishModal()">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">حفظ الطبق سحابياً</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- النافذة المنبثقة: إنشاء طلب جديد -->
+    <div class="modal" id="order-modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>إنشاء فاتورة طلب جديد</h2>
+                <button class="close-btn" onclick="closeOrderModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- بيانات العميل لتسهيل التواصل والفرز والواتساب -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1rem;">
+                    <div class="form-group">
+                        <label for="order-client-name">اسم العميل</label>
+                        <input type="text" id="order-client-name" required placeholder="مثال: محمد الشامسي">
+                    </div>
+                    <div class="form-group">
+                        <label for="order-client-phone">رقم الواتساب للعميل</label>
+                        <input type="text" id="order-client-phone" required placeholder="مثال: +971501234567">
+                    </div>
+                </div>
+
+                <!-- اختيار الطبق والكمية -->
+                <div class="order-items-builder">
+                    <h3 style="font-size: 0.95rem; margin-bottom: 10px; color: var(--primary-maroon);">اختر الأطباق لإضافتها للطلب:</h3>
+                    <div class="builder-row">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="builder-dish-select">الطبق</label>
+                            <select id="builder-dish-select"></select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="builder-dish-qty">الكمية</label>
+                            <input type="number" id="builder-dish-qty" min="1" value="1">
+                        </div>
+                        <button type="button" class="btn btn-primary" id="add-to-temp-order-btn" style="padding: 10px 15px;">إضافة للطلب</button>
+                    </div>
+                </div>
+
+                <!-- قائمة العناصر المضافة حالياً في الفاتورة -->
+                <h3 style="font-size: 0.95rem; margin-bottom: 5px; color: var(--primary-maroon);">العناصر المضافة للطلب الحالي:</h3>
+                <div id="temp-order-items-list" style="max-height: 180px; overflow-y: auto; margin-bottom: 1.5rem; border: 1px solid var(--border-color); border-radius: 8px; background: rgba(0,0,0,0.02)">
+                    <!-- تظهر هنا سطور العناصر المضافة -->
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid var(--accent-gold); padding-top: 15px;">
+                    <span style="font-weight: 800; font-size: 1.1rem; color: var(--text-main);">الحساب الإجمالي تلقائياً:</span>
+                    <span id="temp-order-total-price" style="font-weight: 800; font-size: 1.4rem; color: var(--success-green);">0 د.إ</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeOrderModal()">إلغاء</button>
+                <button type="button" class="btn btn-primary" onclick="submitNewOrder()">تأكيد وإصدار الفاتورة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- حاوية توست الإشعارات المنبثقة -->
+    <div id="toast-container"></div>
+
+    <script>
+        // ==========================================
+        // إعدادات اتصال قاعدة بيانات Firebase سحابياً
+        // ==========================================
+        // يرجى استبدال القيم أدناه ببيانات مشروعك الخاصة من لوحة تحكم Firebase Console.
+        const firebaseConfig = {
+            apiKey: "AIzaSyDmrmMKtdTDRZTsRHB4lgFBU1D4YCe-ZFw",
+            authDomain: "makolati.firebaseapp.com",
+            databaseURL: "https://makolati-default-rtdb.firebaseio.com",
+            projectId: "makolati",
+            storageBucket: "makolati.firebasestorage.app",
+            messagingSenderId: "438453317321",
+            appId: "1:438453317321:web:9cec2b83e398839174e718"
+        };
+
+        // تهيئة فايربيز وقاعدة البيانات Firestore
+        let db;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore();
+            // تفعيل التخزين المؤقت المحلي للعمل بلا إنترنت مؤقتاً
+            db.enablePersistence().catch(err => {
+                console.warn("إذن التخزين المؤقت المحلي لم يتم تفعيله:", err.code);
+            });
+        } catch (error) {
+            console.error("خطأ أثناء الاتصال بـ Firebase. تأكد من صحة إعدادات التكوين:", error);
+        }
+
+        // الأطباق المجهزة لزرعها تلقائياً في قاعدة البيانات إذا كانت فارغة عند التشغيل لأول مرة
+        const defaultDishes = [
+            { id: "d1", name: "عصيدة بملاح تقلية", category: "العصيدة", price: 35.0, desc: "عصيدة مصنوعة من طحين الذرة ومغطاة بملاح التقلية باللحم المجفف والبصل والويكة والبهارات التراثية.", image: "" },
+            { id: "d2", name: "كسرة بملاح روب أحمر", category: "الكسرة", price: 30.0, desc: "رقاق الكسرة السودانية الشفافة المصنوعة بالخمار البلدي وتقدم مع ملاح الروب الأحمر والنعناع.", image: "" },
+            { id: "d3", name: "قراصة بالدمعة السودانية", category: "القراصة", price: 40.0, desc: "قراصة دقيق قمح فاخر سميكة وشهية مسقية بدمعة دجاج طازج مسبكة بصلصة طماطم غنية.", image: "" },
+            { id: "d4", name: "صحن فول مصلح بالجبنة والسمن", category: "الفول السوداني", price: 20.0, desc: "الفول السوداني المدمس المصلح بالكامل مع زيت السمسم الفواح والجبنة البيضاء البلدية والطعمية.", image: "" },
+            { id: "d5", name: "مشروب الكركدي المثلج", category: "المشروبات", price: 10.0, desc: "كركدي طبيعي 100% مستخلص ومحلى بعناية، يقدم مثلجاً ليروي عطشك.", image: "" },
+            { id: "d6", name: "لقيمات سودانية ذهبية", category: "الحلويات", price: 15.0, desc: "لقيمات ذهبية هشة ومقرمشة ومعدة بالطريقة التقليدية تقدم ساخنة مع رشة سكر ناعم.", image: "" }
+        ];
+
+        // حالة التطبيق المحلية المؤقتة (تتم مزامنتها مع فايربيز لحظياً)
+        let appState = {
+            dishes: [],
+            orders: [],
+            activeTab: "dashboard-page",
+            tempOrderItems: [], 
+            uploadedImageBase64: "" 
+        };
+
+        // تهيئة التطبيق
+        window.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            switchTab(appState.activeTab);
+            initFirebaseSync();
+        });
+
+        // مزامنة البيانات السحابية الحية (Real-time Sync)
+        function initFirebaseSync() {
+            const badge = document.getElementById('db-status-badge');
+            const statusText = document.getElementById('db-status-text');
+
+            if (!db) {
+                badge.className = "db-status disconnected";
+                statusText.innerText = "Firebase غير متصل - تحقق من الكود!";
+                return;
+            }
+
+            // مؤشر حالة الاتصال السحابي الحقيقي
+            db.doc('.info/connected').onSnapshot && db.doc('.info/connected').onSnapshot((doc) => {
+                // نستخدم snapshot للاتصال العام بالشبكة
+                if (navigator.onLine) {
+                    badge.className = "db-status";
+                    statusText.innerText = "متصل سحابياً (Firebase)";
+                } else {
+                    badge.className = "db-status disconnected";
+                    statusText.innerText = "أنت تعمل حالياً بلا إنترنت (Offline)";
+                }
+            });
+
+            // 1. مزامنة الأطباق لحظياً
+            db.collection("dishes").onSnapshot((snapshot) => {
+                let fetchedDishes = [];
+                snapshot.forEach(doc => {
+                    fetchedDishes.push({ id: doc.id, ...doc.data() });
+                });
+
+                if (fetchedDishes.length === 0) {
+                    // إذا كانت قاعدة البيانات فارغة تماماً، نقوم بتهيئتها تلقائياً بالأطباق الافتراضية
+                    seedDefaultDishesToFirestore();
+                } else {
+                    appState.dishes = fetchedDishes;
+                    renderAll();
+                }
+            }, (error) => {
+                console.error("خطأ أثناء مزامنة الأطباق:", error);
+                showNotification("حدث خطأ أثناء تحميل الأطباق من السحابة.");
+            });
+
+            // 2. مزامنة الطلبات لحظياً
+            db.collection("orders").onSnapshot((snapshot) => {
+                let fetchedOrders = [];
+                snapshot.forEach(doc => {
+                    fetchedOrders.push({ id: doc.id, ...doc.data() });
+                });
+                appState.orders = fetchedOrders;
+                renderAll();
+            }, (error) => {
+                console.error("خطأ أثناء مزامنة الطلبات:", error);
+                showNotification("حدث خطأ أثناء مزامنة فواتير الطلبات.");
+            });
+        }
+
+        // تهيئة قاعدة البيانات السحابية بالأطباق التراثية الافتراضية عند أول تشغيل
+        function seedDefaultDishesToFirestore() {
+            const batch = db.batch();
+            defaultDishes.forEach(dish => {
+                const docRef = db.collection("dishes").doc(dish.id);
+                batch.set(docRef, {
+                    name: dish.name,
+                    category: dish.category,
+                    price: dish.price,
+                    desc: dish.desc,
+                    image: dish.image
+                });
+            });
+            batch.commit().then(() => {
+                showNotification("تمت تهيئة قائمة الأطباق السحابية بنجاح!");
+            }).catch(err => {
+                console.error("خطأ تهيئة الأطباق:", err);
+            });
+        }
+
+        // تفعيل الإشعارات البرمجية المنبثقة
+        function showNotification(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerHTML = `
+                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        // إعداد مستمعي الأحداث التفاعلية لشاشات التطبيق
+        function setupEventListeners() {
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const target = item.getAttribute('data-target');
+                    switchTab(target);
+                });
+            });
+
+            // تبديل المظهر الليلي والنهاري وحفظه في التخزين المحلي للمتصفح
+            const savedTheme = localStorage.getItem('sud_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            updateThemeIcon(savedTheme);
+
+            document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+                const currentTheme = document.documentElement.getAttribute('data-theme');
+                const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', nextTheme);
+                localStorage.setItem('sud_theme', nextTheme);
+                updateThemeIcon(nextTheme);
+                setTimeout(renderSalesChart, 150);
+            });
+
+            // تصفية أزرار حالة الطلبات
+            document.querySelectorAll('#order-status-filter-container .tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#order-status-filter-container .tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderOrdersTable();
+                });
+            });
+
+            // مربع البحث الشامل
+            document.getElementById('global-search').addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase().trim();
+                renderDishes(query);
+            });
+
+            // تصفية أطباق المطبخ
+            document.querySelectorAll('#category-filter-container .tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#category-filter-container .tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderDishes();
+                });
+            });
+
+            // معالجة رفع صور الأطباق وتحويلها لـ Base64
+            document.getElementById('dish-image-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    if (file.size > 800 * 1024) {
+                        alert("حجم الصورة كبير جداً! يرجى اختيار صورة أقل من 800 كيلوبايت لضمان استقرار الرفع السحابي.");
+                        e.target.value = "";
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        appState.uploadedImageBase64 = evt.target.result;
+                        document.getElementById('image-preview-container').innerHTML = `<img src="${evt.target.result}" alt="معاينة">`;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // نموذج الطبق الجديد
+            document.getElementById('dish-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                saveDishForm();
+            });
+
+            // بناء الطلب السريع
+            document.getElementById('add-to-temp-order-btn').addEventListener('click', () => {
+                const select = document.getElementById('builder-dish-select');
+                const qtyInput = document.getElementById('builder-dish-qty');
+                const dishId = select.value;
+                const qty = parseInt(qtyInput.value);
+
+                if (!dishId || qty < 1) return;
+
+                const dish = appState.dishes.find(d => d.id === dishId);
+                if (dish) {
+                    const existingItem = appState.tempOrderItems.find(item => item.dishId === dishId);
+                    if (existingItem) {
+                        existingItem.quantity += qty;
+                    } else {
+                        appState.tempOrderItems.push({
+                            dishId: dish.id,
+                            quantity: qty,
+                            price: dish.price
+                        });
+                    }
+                    qtyInput.value = 1;
+                    renderTempOrderItems();
+                    showNotification(`تمت إضافة ${dish.name} للطلب الجاري.`);
+                }
+            });
+        }
+
+        // تحديث أيقونة المظهر
+        function updateThemeIcon(theme) {
+            const icon = document.getElementById('theme-icon');
+            if (theme === 'dark') {
+                icon.innerHTML = `<path d="M12 3c.132 0 .263 0 .393.007a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 3z"/>`;
+            } else {
+                icon.innerHTML = `<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-12.37c-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41zm-12.37 12.37c-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41z"/>`;
+            }
+        }
+
+        // التبديل بين شاشات التطبيق
+        function switchTab(targetId) {
+            appState.activeTab = targetId;
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+            const targetPage = document.getElementById(targetId);
+            if (targetPage) targetPage.classList.add('active');
+
+            const activeBtn = document.querySelector(`.nav-item[data-target="${targetId}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            renderAll();
+        }
+
+        // معالجة تحديث وعرض كل عناصر الواجهة محلياً
+        function renderAll() {
+            updateKPIs();
+            renderRecentOrders();
+            renderDishes();
+            renderOrdersTable();
+            renderStatsTab();
+        }
+
+        // حساب وتحديث مؤشرات لوحة التحكم الأساسية
+        function updateKPIs() {
+            document.getElementById('kpi-dishes-count').innerText = appState.dishes.length;
+            document.getElementById('kpi-orders-count').innerText = appState.orders.length;
+
+            const totalSales = appState.orders
+                .filter(o => o.status === "تم التسليم")
+                .reduce((sum, order) => sum + order.total, 0);
+
+            document.getElementById('kpi-sales-sum').innerText = totalSales.toLocaleString('en-US', {minimumFractionDigits: 1}) + " د.إ";
+        }
+
+        // عرض قائمة آخر الطلبات بلوحة التحكم الرئيسية
+        function renderRecentOrders() {
+            const list = document.getElementById('recent-orders-list');
+            list.innerHTML = '';
+            
+            const sorted = [...appState.orders].reverse().slice(0, 5);
+            
+            if (sorted.length === 0) {
+                list.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted); padding: 1.5rem;">لا توجد طلبات مسجلة حالياً بالسحابة.</td></tr>`;
+                return;
+            }
+
+            sorted.forEach(order => {
+                const itemsText = order.items.map(item => {
+                    const dish = appState.dishes.find(d => d.id === item.dishId);
+                    return dish ? `${dish.name} (${item.quantity})` : `طبق محذوف (${item.quantity})`;
+                }).join('، ');
+
+                let badgeClass = "status-new";
+                if(order.status === "قيد التحضير") badgeClass = "status-preparing";
+                if(order.status === "جاهز") badgeClass = "status-ready";
+                if(order.status === "تم التسليم") badgeClass = "status-delivered";
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${order.orderNumber}</strong></td>
+                    <td>${order.clientName || 'عميل محلي'}</td>
+                    <td style="max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${itemsText}">${itemsText}</td>
+                    <td>${order.date}</td>
+                    <td style="color:var(--success-green); font-weight:700;">${order.total.toLocaleString('en-US', {minimumFractionDigits: 1})} د.إ</td>
+                    <td><span class="status-badge ${badgeClass}">${order.status}</span></td>
+                `;
+                list.appendChild(tr);
+            });
+        }
+
+        // دالة إنشاء رمز صورة افتراضي للطبق
+        function getDishPlaceholderSVG(name, category) {
+            return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">
+                <rect width="100%" height="100%" fill="%237A1C1C"/>
+                <circle cx="150" cy="100" r="70" fill="%23D4AF37" opacity="0.3"/>
+                <path d="M150 50 C120 50, 110 70, 110 90 C110 110, 120 130, 150 130 C180 130, 190 110, 190 90 C190 70, 180 50, 150 50 Z" fill="%23D4AF37"/>
+                <circle cx="150" cy="90" r="15" fill="%231E5631"/>
+                <text x="50%22" y="165" fill="%23FFFFFF" font-family="'Cairo', sans-serif" font-weight="bold" font-size="14" text-anchor="middle">${encodeURIComponent(name)}</text>
+                <text x="50%22" y="35" fill="%23D4AF37" font-family="'Cairo', sans-serif" font-size="11" text-anchor="middle">${encodeURIComponent(category)}</text>
+            </svg>`;
+        }
+
+        // عرض قائمة بطاقات الأطباق مع البحث والتصفية
+        function renderDishes(searchQuery = "") {
+            const container = document.getElementById('dishes-container');
+            if(!container) return;
+            container.innerHTML = '';
+
+            const activeCategoryFilter = document.querySelector('#category-filter-container .tab-btn.active')?.getAttribute('data-category') || 'all';
+
+            const filtered = appState.dishes.filter(dish => {
+                const matchesCategory = (activeCategoryFilter === 'all' || dish.category === activeCategoryFilter);
+                const matchesSearch = dish.name.toLowerCase().includes(searchQuery) || dish.desc.toLowerCase().includes(searchQuery);
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 3rem; color: var(--text-muted);">لا توجد مأكولات مطابقة للتصفية أو البحث.</div>`;
+                return;
+            }
+
+            filtered.forEach(dish => {
+                const imgUrl = dish.image ? dish.image : getDishPlaceholderSVG(dish.name, dish.category);
+
+                const card = document.createElement('div');
+                card.className = "dish-card";
+                card.innerHTML = `
+                    <div class="dish-img-container">
+                        <img class="dish-img" src="${imgUrl}" alt="${dish.name}">
+                        <span class="dish-badge">${dish.category}</span>
+                    </div>
+                    <div class="dish-body">
+                        <h3 class="dish-title">${dish.name}</h3>
+                        <p class="dish-desc">${dish.desc}</p>
+                        <div class="dish-price">${dish.price.toLocaleString('en-US', {minimumFractionDigits: 1})} د.إ</div>
+                    </div>
+                    <div class="dish-actions">
+                        <button class="btn btn-edit" onclick="openDishModal('${dish.id}')">تعديل</button>
+                        <button class="btn btn-delete" onclick="deleteDish('${dish.id}')">حذف</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // حذف طبق من فايربيز سحابياً
+        function deleteDish(id) {
+            if (confirm("هل تريد بالتأكيد إزالة هذا الطبق نهائياً من قاعدة البيانات السحابية؟")) {
+                db.collection("dishes").doc(id).delete().then(() => {
+                    showNotification("تم حذف الطبق من السحابة بنجاح.");
+                }).catch(err => {
+                    console.error("فشل حذف الطبق:", err);
+                    showNotification("حدث خطأ أثناء محاولة حذف الصنف.");
+                });
+            }
+        }
+
+        // فتح نافذة إدخال بيانات طبق جديد أو تعديل طبق موجود
+        function openDishModal(editId = null) {
+            const modal = document.getElementById('dish-modal');
+            const title = document.getElementById('dish-modal-title');
+            const form = document.getElementById('dish-form');
+            
+            form.reset();
+            appState.uploadedImageBase64 = "";
+            document.getElementById('image-preview-container').innerHTML = `<span style="color: var(--text-muted); font-size: 0.85rem;">معاينة الصورة هنا</span>`;
+
+            if (editId) {
+                title.innerText = "تعديل بيانات الطبق السحابي";
+                const dish = appState.dishes.find(d => d.id === editId);
+                if (dish) {
+                    document.getElementById('dish-id').value = dish.id;
+                    document.getElementById('dish-name').value = dish.name;
+                    document.getElementById('dish-category').value = dish.category;
+                    document.getElementById('dish-price').value = dish.price;
+                    document.getElementById('dish-desc').value = dish.desc;
+                    if(dish.image) {
+                        appState.uploadedImageBase64 = dish.image;
+                        document.getElementById('image-preview-container').innerHTML = `<img src="${dish.image}">`;
+                    }
+                }
+            } else {
+                title.innerText = "إضافة طبق سوداني جديد";
+                document.getElementById('dish-id').value = "";
+            }
+
+            modal.classList.add('active');
+        }
+
+        function closeDishModal() {
+            document.getElementById('dish-modal').classList.remove('active');
+        }
+
+        // حفظ بيانات طبق جديد أو تعديل الحسابات على فايربيز
+        function saveDishForm() {
+            const id = document.getElementById('dish-id').value;
+            const name = document.getElementById('dish-name').value;
+            const category = document.getElementById('dish-category').value;
+            const price = parseFloat(document.getElementById('dish-price').value);
+            const desc = document.getElementById('dish-desc').value;
+
+            const dishData = {
+                name: name,
+                category: category,
+                price: price,
+                desc: desc
+            };
+
+            if (appState.uploadedImageBase64) {
+                dishData.image = appState.uploadedImageBase64;
+            }
+
+            if (id) {
+                // تعديل الطبق سحابياً في Firestore
+                db.collection("dishes").doc(id).update(dishData).then(() => {
+                    showNotification("تم تحديث بيانات الطبق سحابياً.");
+                }).catch(err => {
+                    console.error("فشل التحديث:", err);
+                    showNotification("خطأ أثناء محاولة تحديث البيانات.");
+                });
+            } else {
+                // إضافة طبق جديد تماماً في Firestore
+                db.collection("dishes").add(dishData).then(() => {
+                    showNotification("تم حفظ الطبق الجديد في السحابة.");
+                }).catch(err => {
+                    console.error("فشل الإضافة السحابية:", err);
+                    showNotification("خطأ أثناء محاولة رفع وحفظ الصنف.");
+                });
+            }
+
+            closeDishModal();
+        }
+
+        // جدول الطلبات والعملاء الكامل
+        function renderOrdersTable() {
+            const tbody = document.getElementById('full-orders-list');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+
+            const activeStatusFilter = document.querySelector('#order-status-filter-container .tab-btn.active')?.getAttribute('data-status') || 'all';
+
+            const filteredOrders = appState.orders.filter(order => {
+                return activeStatusFilter === 'all' || order.status === activeStatusFilter;
+            });
+
+            if (filteredOrders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem; color:var(--text-muted)">لا توجد طلبات تطابق التصنيف المختار حالياً.</td></tr>`;
+                return;
+            }
+
+            [...filteredOrders].reverse().forEach(order => {
+                const itemsListHtml = order.items.map(item => {
+                    const dish = appState.dishes.find(d => d.id === item.dishId);
+                    return `<li>${dish ? dish.name : 'طبق محذوف'} <span style="color:var(--primary-maroon); font-weight:700;">(x${item.quantity})</span></li>`;
+                }).join('');
+
+                let badgeClass = "status-new";
+                if(order.status === "قيد التحضير") badgeClass = "status-preparing";
+                if(order.status === "جاهز") badgeClass = "status-ready";
+                if(order.status === "تم التسليم") badgeClass = "status-delivered";
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${order.orderNumber}</strong></td>
+                    <td>
+                        <div><strong>${order.clientName || 'عميل محلي'}</strong></div>
+                        <div style="font-size: 0.85rem; color: var(--text-muted);">${order.clientPhone || 'بلا رقم اتصالات'}</div>
+                    </td>
+                    <td style="font-size:0.85rem;">${order.date}</td>
+                    <td><ul style="list-style:none; padding:0; font-size: 0.9rem;">${itemsListHtml}</ul></td>
+                    <td style="color:var(--success-green); font-weight:700;">${order.total.toLocaleString('en-US', {minimumFractionDigits: 1})} د.إ</td>
+                    <td>
+                        <select class="status-select" onchange="updateOrderStatus('${order.id}', this.value)">
+                            <option value="جديد" ${order.status === "جديد" ? "selected" : ""}>جديد</option>
+                            <option value="قيد التحضير" ${order.status === "قيد التحضير" ? "selected" : ""}>قيد التحضير</option>
+                            <option value="جاهز" ${order.status === "جاهز" ? "selected" : ""}>جاهز</option>
+                            <option value="تم التسليم" ${order.status === "تم التسليم" ? "selected" : ""}>تم التسليم</option>
+                        </select>
+                    </td>
+                    <td><span class="status-badge ${badgeClass}">${order.status}</span></td>
+                    <td>
+                        <div style="display: flex; gap: 6px; justify-content: center; align-items: center;">
+                            <button class="btn btn-whatsapp" onclick="sendWhatsAppMessage('${order.id}')" title="مشاركة الفاتورة عبر واتساب">
+                                وتساب
+                            </button>
+                            <button class="btn btn-print" onclick="printReceipt('${order.id}')" title="طباعة إيصال الفاتورة">
+                                طباعة
+                            </button>
+                            <button class="btn btn-delete" style="padding: 6px 10px; border-radius: 8px; font-size: 0.8rem;" onclick="deleteOrder('${order.id}')">
+                                إزالة
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // تحديث حالة الطلب سحابياً في Firestore
+        function updateOrderStatus(orderId, newStatus) {
+            db.collection("orders").doc(orderId).update({
+                status: newStatus
+            }).then(() => {
+                showNotification(`تم تحديث حالة الفاتورة بنجاح إلى: ${newStatus}`);
+            }).catch(err => {
+                console.error("فشل تحديث الحالة:", err);
+                showNotification("حدث خطأ أثناء محاولة تعديل الحالة سحابياً.");
+            });
+        }
+
+        // إرسال تفاصيل الطلب عبر واتساب للعميل
+        function sendWhatsAppMessage(orderId) {
+            const order = appState.orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            if(!order.clientPhone || order.clientPhone.trim() === "") {
+                alert("يرجى التأكد من تسجيل رقم هاتف العميل أولاً لإتمام الإرسال!");
+                return;
+            }
+
+            let cleanedPhone = order.clientPhone.replace(/[+\s-]/g, '');
+            if (cleanedPhone.startsWith('5') || cleanedPhone.startsWith('05')) {
+                if (cleanedPhone.startsWith('0')) {
+                    cleanedPhone = '971' + cleanedPhone.substring(1);
+                } else {
+                    cleanedPhone = '971' + cleanedPhone;
+                }
+            }
+
+            let message = `*مرحباً يا ${order.clientName || 'عميلنا العزيز'}*\n\n`;
+            message += `يسعدنا تواصلك مع *مأكولاتنا السودانية* 🇸🇩🇸🇩\n`;
+            message += `إليك تفاصيل فاتورة طلبك رقم *${order.orderNumber}*:\n`;
+            message += `-------------------------------------------\n`;
+            
+            order.items.forEach((item, index) => {
+                const dish = appState.dishes.find(d => d.id === item.dishId);
+                const name = dish ? dish.name : "طبق محذوف";
+                message += `${index+1}. *${name}* × ${item.quantity} = ${(item.price * item.quantity).toFixed(1)} د.إ\n`;
+            });
+            
+            message += `-------------------------------------------\n`;
+            message += `*الحساب الإجمالي الكلي:* *${order.total.toFixed(1)} درهم إماراتي*\n`;
+            message += `*حالة طلبك الحالية:* _${order.status}_\n\n`;
+            message += `نشكرك على ثقتك بنا، وجاري تجهيز طلبك بأفضل جودة طعام بلدي أصيل! ✨🍽️`;
+
+            const encodedMessage = encodeURIComponent(message);
+            const whatsappUrl = `https://wa.me/${cleanedPhone}?text=${encodedMessage}`;
+            
+            window.open(whatsappUrl, '_blank');
+            showNotification("تم تحويلك إلى واتساب لإرسال الفاتورة.");
+        }
+
+        // طباعة إيصال الفاتورة للعميل أو المطبخ
+        function printReceipt(orderId) {
+            const order = appState.orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            document.getElementById('print-date').innerText = `التاريخ والوقت: ${order.date}`;
+            document.getElementById('print-order-no').innerText = order.orderNumber;
+            document.getElementById('print-customer-name').innerText = order.clientName || 'عميل محلي';
+            document.getElementById('print-customer-phone').innerText = order.clientPhone || 'بلا رقم هاتف مسجل';
+
+            const tbody = document.getElementById('print-items-tbody');
+            tbody.innerHTML = '';
+
+            order.items.forEach(item => {
+                const dish = appState.dishes.find(d => d.id === item.dishId);
+                const name = dish ? dish.name : "طبق محذوف";
+                const row = document.createElement('tr');
+                row.style.borderBottom = '1px solid #ddd';
+                row.innerHTML = `
+                    <td style="padding: 8px 0;">${name}</td>
+                    <td style="padding: 8px 0;">${item.quantity}</td>
+                    <td style="padding: 8px 0;">${item.price.toFixed(1)} د.إ</td>
+                    <td style="padding: 8px 0;">${(item.price * item.quantity).toFixed(1)} د.إ</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            document.getElementById('print-total-amount').innerText = order.total.toFixed(1) + " د.إ";
+            window.print();
+        }
+
+        // حذف طلب سحابياً من Firestore
+        function deleteOrder(orderId) {
+            if(confirm("هل تريد بالتأكيد إزالة هذه الفاتورة سحابياً بالكامل؟")) {
+                db.collection("orders").doc(orderId).delete().then(() => {
+                    showNotification("تم إزالة الفاتورة نهائياً من السحابة.");
+                }).catch(err => {
+                    console.error("فشل حذف الطلب:", err);
+                    showNotification("حدث خطأ أثناء محاولة إزالة الفاتورة.");
+                });
+            }
+        }
+
+        // فتح نموذج الطلب الجديد
+        function openOrderModal() {
+            appState.tempOrderItems = [];
+            
+            document.getElementById('order-client-name').value = '';
+            document.getElementById('order-client-phone').value = '';
+
+            const select = document.getElementById('builder-dish-select');
+            select.innerHTML = '';
+            
+            appState.dishes.forEach(dish => {
+                const opt = document.createElement('option');
+                opt.value = dish.id;
+                opt.innerText = `${dish.name} (${dish.price.toFixed(1)} د.إ)`;
+                select.appendChild(opt);
+            });
+
+            renderTempOrderItems();
+            document.getElementById('order-modal').classList.add('active');
+        }
+
+        function closeOrderModal() {
+            document.getElementById('order-modal').classList.remove('active');
+        }
+
+        // عرض قائمة بناء العناصر المؤقتة بالطلب
+        function renderTempOrderItems() {
+            const list = document.getElementById('temp-order-items-list');
+            list.innerHTML = '';
+
+            let totalSum = 0;
+
+            if (appState.tempOrderItems.length === 0) {
+                list.innerHTML = `<div style="padding:1.5rem; text-align:center; color: var(--text-muted); font-size: 0.85rem;">لم تقم بإضافة أطباق لهذا الطلب بعد.</div>`;
+                document.getElementById('temp-order-total-price').innerText = "0 د.إ";
+                return;
+            }
+
+            appState.tempOrderItems.forEach((item, index) => {
+                const dish = appState.dishes.find(d => d.id === item.dishId);
+                if (dish) {
+                    const lineTotal = dish.price * item.quantity;
+                    totalSum += lineTotal;
+
+                    const row = document.createElement('div');
+                    row.className = "added-item-row";
+                    row.innerHTML = `
+                        <span><strong>${dish.name}</strong> - ${dish.price.toFixed(1)} د.إ &times; ${item.quantity}</span>
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            <span style="font-weight:700; color:var(--success-green);">${lineTotal.toFixed(1)} د.إ</span>
+                            <button type="button" class="btn btn-delete" style="padding: 4px 10px; font-size: 0.75rem; border-radius: 4px;" onclick="removeTempOrderItem(${index})">حذف</button>
+                        </div>
+                    `;
+                    list.appendChild(row);
+                }
+            });
+
+            document.getElementById('temp-order-total-price').innerText = totalSum.toLocaleString('en-US', {minimumFractionDigits: 1}) + " د.إ";
+        }
+
+        function removeTempOrderItem(index) {
+            appState.tempOrderItems.splice(index, 1);
+            renderTempOrderItems();
+        }
+
+        // إرسال وحفظ الفاتورة سحابياً في Firestore
+        function submitNewOrder() {
+            const clientName = document.getElementById('order-client-name').value.trim();
+            const clientPhone = document.getElementById('order-client-phone').value.trim();
+
+            if (clientName === "" || clientPhone === "") {
+                alert("يرجى تعبئة اسم العميل ورقم هاتفه لإصدار الفاتورة وتسهيل تتبع التوصيل والواتساب!");
+                return;
+            }
+
+            if (appState.tempOrderItems.length === 0) {
+                alert("برجاء إدخال صنف طعام واحد على الأقل للطلب!");
+                return;
+            }
+
+            const total = appState.tempOrderItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            
+            // حساب رقم الفاتورة تسلسلياً بالاعتماد على المجموع في السحابة
+            const orderNumber = "SUD-" + (1000 + appState.orders.length + 1);
+
+            const newOrder = {
+                orderNumber: orderNumber,
+                date: new Date().toLocaleString('ar-EG'),
+                clientName: clientName,
+                clientPhone: clientPhone,
+                items: [...appState.tempOrderItems],
+                total: total,
+                status: "جديد"
+            };
+
+            // الحفظ في مجموعة Firestore سحابياً
+            db.collection("orders").add(newOrder).then(() => {
+                showNotification(`تم إدراج الفاتورة السحابية رقم ${orderNumber} بنجاح.`);
+                closeOrderModal();
+            }).catch(err => {
+                console.error("فشل حفظ الطلب سحابياً:", err);
+                showNotification("حدث خطأ أثناء محاولة إرسال الطلب للسحابة.");
+            });
+        }
+
+        // إدارة وعرض الإحصائيات
+        function renderStatsTab() {
+            if (appState.activeTab !== 'stats-page') return;
+            renderSalesChart();
+            renderPopularDishes();
+        }
+
+        // تصنيف الأطباق الخمسة الأكثر مبيعاً للطلبات المكتملة
+        function renderPopularDishes() {
+            const list = document.getElementById('popular-dishes-list');
+            if(!list) return;
+            list.innerHTML = '';
+
+            const popularityMap = {};
+            appState.orders
+                .filter(o => o.status === "تم التسليم")
+                .forEach(order => {
+                    order.items.forEach(item => {
+                        popularityMap[item.dishId] = (popularityMap[item.dishId] || 0) + item.quantity;
+                    });
+                });
+
+            const sorted = Object.keys(popularityMap)
+                .map(dishId => {
+                    const dish = appState.dishes.find(d => d.id === dishId);
+                    return {
+                        dishName: dish ? dish.name : "طبق محذوف",
+                        quantity: popularityMap[dishId]
+                    };
+                })
+                .sort((a, b) => b.quantity - a.quantity)
+                .slice(0, 5);
+
+            if (sorted.length === 0) {
+                list.innerHTML = `<div style="color:var(--text-muted); text-align:center; padding: 2rem;">لا تتوفر مبيعات مكتملة لحساب الأطباق الأكثر طلباً.</div>`;
+                return;
+            }
+
+            sorted.forEach((item, index) => {
+                const el = document.createElement('div');
+                el.className = "ranking-item";
+                el.innerHTML = `
+                    <div class="ranking-item-info">
+                        <span class="ranking-badge">${index + 1}</span>
+                        <span style="font-weight:700;">${item.dishName}</span>
+                    </div>
+                    <span style="font-weight:700; color:var(--primary-maroon)">${item.quantity} طلبات</span>
+                `;
+                list.appendChild(el);
+            });
+        }
+
+        // رسم بياني لإيرادات الفئات عبر Canvas متزامن لحظياً مع التحديثات السحابية
+        function renderSalesChart() {
+            const canvas = document.getElementById('salesChart');
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = 320 * dpr;
+            ctx.scale(dpr, dpr);
+
+            const width = rect.width;
+            const height = 320;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const categories = ["العصيدة", "الكسرة", "القراصة", "الملاح", "الفول السوداني", "الحلويات", "المشروبات"];
+            const salesData = {};
+            categories.forEach(cat => salesData[cat] = 0);
+
+            appState.orders
+                .filter(o => o.status === "تم التسليم")
+                .forEach(order => {
+                    order.items.forEach(item => {
+                        const dish = appState.dishes.find(d => d.id === item.dishId);
+                        if (dish && salesData[dish.category] !== undefined) {
+                            salesData[dish.category] += (item.price * item.quantity);
+                        }
+                    });
+                });
+
+            const maxAmount = Math.max(...categories.map(cat => salesData[cat]), 100);
+
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const gridColor = isDark ? "#3D2626" : "#E6DFD5";
+            const textColor = isDark ? "#F4EBE8" : "#2B1B17";
+            const primaryColor = isDark ? "#9E2A2B" : "#7A1C1C";
+            const goldColor = isDark ? "#F2C94C" : "#D4AF37";
+
+            ctx.strokeStyle = gridColor;
+            ctx.lineWidth = 1;
+            ctx.fillStyle = textColor;
+            ctx.font = "11px Cairo";
+            ctx.textAlign = "right";
+
+            const graphHeight = height - 70;
+            const paddingRight = 60;
+            const paddingLeft = 20;
+            const graphWidth = width - paddingRight - paddingLeft;
+
+            const gridLines = 4;
+            for (let i = 0; i <= gridLines; i++) {
+                const y = 30 + (graphHeight - 30) * (i / gridLines);
+                const value = Math.round(maxAmount - (maxAmount * (i / gridLines)));
+                
+                ctx.beginPath();
+                ctx.moveTo(paddingLeft, y);
+                ctx.lineTo(width - paddingRight, y);
+                ctx.stroke();
+
+                ctx.fillText(value.toLocaleString('en-US') + " د.إ", width - 5, y + 4);
+            }
+
+            const barCount = categories.length;
+            const spacing = 15;
+            const barWidth = (graphWidth - (spacing * (barCount - 1))) / barCount;
+
+            ctx.textAlign = "center";
+
+            categories.forEach((cat, index) => {
+                const amount = salesData[cat];
+                const ratio = amount / maxAmount;
+                const barHeight = (graphHeight - 30) * ratio;
+
+                const x = paddingLeft + (index * (barWidth + spacing));
+                const y = graphHeight - barHeight;
+
+                const grad = ctx.createLinearGradient(x, y, x, graphHeight);
+                grad.addColorStop(0, goldColor);
+                grad.addColorStop(0.3, primaryColor);
+                grad.addColorStop(1, primaryColor);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(x, y, barWidth, barHeight, [6, 6, 0, 0]);
+                } else {
+                    ctx.rect(x, y, barWidth, barHeight);
+                }
+                ctx.fill();
+
+                if (amount > 0) {
+                    ctx.fillStyle = textColor;
+                    ctx.font = "bold 10px Cairo";
+                    ctx.fillText(amount.toFixed(1), x + barWidth/2, y - 8);
+                }
+
+                ctx.fillStyle = textColor;
+                ctx.font = "bold 11px Cairo";
+                ctx.fillText(cat, x + barWidth/2, graphHeight + 22);
+            });
+        }
+    </script>
+</body>
+</html>p
